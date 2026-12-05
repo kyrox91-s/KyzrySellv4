@@ -1,0 +1,63 @@
+categories:
+  nature:
+    COBBLESTONE: 1
+    STONE: 1
+    DIRT: 0.5
+    GRASS_BLOCK: 0.7
+    SAND: 0.8
+
+  farming:
+    SUGAR_CANE: 2
+    CACTUS: 2.5
+    KELP: 1.5
+    WHEAT: 5
+    WHEAT_SEEDS: 1
+    CARROT: 3
+    POTATO: 2.5
+    POISONOUS_POTATO: 50
+    BEETROOT: 4
+    BEETROOT_SEEDS: 1
+    MELON_SLICE: 2
+    MELON: 10
+    PUMPKIN: 12
+
+  mining:
+    DEEPSLATE: 1.5
+    RAW_IRON: 25
+    IRON_INGOT: 18
+    RAW_GOLD: 35
+    GOLD_INGOT: 20
+    DIAMOND: 100
+    REDSTONE: 15
+    LAPIS_LAZULI: 17
+    RAW_COPPER: 7
+    COPPER_INGOT: 10
+    COAL: 10
+    ANCIENT_DEBRIS: 1200
+    NETHERITE_INGOT: 5000
+    QUARTZ: 8
+    NETHERRACK: 0.5
+    END_STONE: 1.5
+    OBSIDIAN: 15
+
+  foraging:
+    LOGS: 3
+    APPLE: 12
+
+  fishing:
+    COD: 8
+    SALMON: 8
+    TROPICAL_FISH: 8
+    PUFFERFISH: 10
+    SEA_PICKLE: 4
+
+  combat:
+    GUNPOWDER: 7
+    ROTTEN_FLESH: 5
+    SPIDER_EYE: 6
+    STRING: 4
+    BONE: 5
+    DRAGON_EGG: 25000
+
+  other:
+    WOOL: 3.5
