@@ -1,0 +1,17 @@
+name: KyzrySell
+version: 1.0.0
+main: fr.kyzy.sell.KyzrySell
+api-version: '1.21'
+depend:
+  - Vault
+
+commands:
+  sell:
+    description: Ouvre le menu de vente
+    usage: /sell
+    permission: kyzysell.use
+
+permissions:
+  kyzysell.use:
+    description: Permet d'utiliser le menu de vente
+    default: true
