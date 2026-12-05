@@ -35,7 +35,9 @@ public class KyzrySell extends JavaPlugin implements Listener {
     private static final int CANCEL_SLOT = 50;
 
     private Economy economy;
+
     private final Map<Material, Double> prices = new HashMap<>();
+
     private double logsPrice = 0;
     private double woolPrice = 0;
 
@@ -45,15 +47,16 @@ public class KyzrySell extends JavaPlugin implements Listener {
         loadPrices();
 
         if (!setupEconomy()) {
-            getLogger().severe("Vault ou l'économie est introuvable !");
+            getLogger().severe("Vault ou économie introuvable !");
             getServer().getPluginManager().disablePlugin(this);
             return;
         }
 
         getServer().getPluginManager().registerEvents(this, this);
+
         getCommand("sell").setExecutor((sender, command, label, args) -> {
             if (!(sender instanceof Player player)) {
-                sender.sendMessage("Cette commande est réservée aux joueurs.");
+                sender.sendMessage("Commande réservée aux joueurs.");
                 return true;
             }
 
@@ -61,12 +64,7 @@ public class KyzrySell extends JavaPlugin implements Listener {
             return true;
         });
 
-        getLogger().info("Kyzry Sell est activé !");
-    }
-
-    @Override
-    public void onDisable() {
-        getLogger().info("Kyzry Sell est désactivé !");
+        getLogger().info("Kyzry Sell activé !");
     }
 
     private boolean setupEconomy() {
@@ -75,11 +73,10 @@ public class KyzrySell extends JavaPlugin implements Listener {
         }
 
         RegisteredServiceProvider<Economy> provider =
-                getServer().getServicesManager().getRegistration(Economy.class);
+                getServer().getServicesManager()
+                        .getRegistration(Economy.class);
 
-        if (provider == null) {
-            return false;
-        }
+        if (provider == null) return false;
 
         economy = provider.getProvider();
         return economy != null;
@@ -92,13 +89,13 @@ public class KyzrySell extends JavaPlugin implements Listener {
             saveResource("prices.yml", false);
         }
 
-        YamlConfiguration yaml = YamlConfiguration.loadConfiguration(file);
-        ConfigurationSection categories = yaml.getConfigurationSection("categories");
+        YamlConfiguration yaml =
+                YamlConfiguration.loadConfiguration(file);
 
-        if (categories == null) {
-            getLogger().warning("Aucune catégorie trouvée dans prices.yml !");
-            return;
-        }
+        ConfigurationSection categories =
+                yaml.getConfigurationSection("categories");
+
+        if (categories == null) return;
 
         for (String category : categories.getKeys(false)) {
             ConfigurationSection section =
@@ -123,8 +120,6 @@ public class KyzrySell extends JavaPlugin implements Listener {
 
                 if (material != null) {
                     prices.put(material, price);
-                } else {
-                    getLogger().warning("Matériau inconnu : " + key);
                 }
             }
         }
@@ -132,7 +127,10 @@ public class KyzrySell extends JavaPlugin implements Listener {
 
     private void openSellMenu(Player player) {
         SellMenuHolder holder = new SellMenuHolder();
-        Inventory inventory = Bukkit.createInventory(holder, 54, TITLE);
+
+        Inventory inventory =
+                Bukkit.createInventory(holder, 54, TITLE);
+
         holder.setInventory(inventory);
 
         ItemStack filler = createItem(
@@ -145,22 +143,20 @@ public class KyzrySell extends JavaPlugin implements Listener {
             inventory.setItem(slot, filler);
         }
 
-        inventory.setItem(CONFIRM_SLOT, createItem(
-                Material.LIME_STAINED_GLASS_PANE,
-                ChatColor.GREEN + "ACCEPTED",
-                ChatColor.GRAY + "Clique pour vendre les objets"
-        ));
-
         inventory.setItem(CANCEL_SLOT, createItem(
                 Material.RED_STAINED_GLASS_PANE,
                 ChatColor.RED + "DECLINED",
-                ChatColor.GRAY + "Clique pour annuler la vente"
+                ChatColor.GRAY + "Clique pour annuler"
         ));
+
+        updatePreview(inventory);
 
         player.openInventory(inventory);
     }
 
-    private ItemStack createItem(Material material, String name, String lore) {
+    private ItemStack createItem(
+            Material material, String name, String lore) {
+
         ItemStack item = new ItemStack(material);
         ItemMeta meta = item.getItemMeta();
 
@@ -177,23 +173,67 @@ public class KyzrySell extends JavaPlugin implements Listener {
         return item;
     }
 
-    @EventHandler
-    public void onInventoryClick(InventoryClickEvent event) {
-        if (!(event.getView().getTopInventory().getHolder()
-                instanceof SellMenuHolder)) {
-            return;
+    private void updatePreview(Inventory inventory) {
+        double total = 0;
+        boolean hasItems = false;
+        boolean invalid = false;
+
+        for (int slot = 0; slot < 45; slot++) {
+            ItemStack item = inventory.getItem(slot);
+
+            if (item == null || item.getType().isAir()) continue;
+
+            hasItems = true;
+
+            Double price = getPrice(item.getType());
+
+            if (price == null) {
+                invalid = true;
+                break;
+            }
+
+            total += price * item.getAmount();
         }
 
-        if (event.isShiftClick()) {
-            event.setCancelled(true);
-            return;
+        String lore;
+
+        if (invalid) {
+            lore = ChatColor.RED + "Objet non accepté !";
+        } else if (!hasItems) {
+            lore = ChatColor.GRAY + "Dépose des objets pour voir le prix";
+        } else {
+            lore = ChatColor.YELLOW + "Total estimé : "
+                    + ChatColor.GOLD
+                    + String.format(java.util.Locale.US, "%.2f", total)
+                    + " kycoins";
         }
+
+        ItemStack button = createItem(
+                Material.LIME_STAINED_GLASS_PANE,
+                ChatColor.GREEN + "ACCEPTED",
+                lore
+        );
+
+        inventory.setItem(CONFIRM_SLOT, button);
+    }
+
+    @EventHandler
+    public void onInventoryClick(InventoryClickEvent event) {
+        Inventory top = event.getView().getTopInventory();
+
+        if (!(top.getHolder() instanceof SellMenuHolder)) return;
 
         int slot = event.getRawSlot();
 
         if (slot < 0) return;
 
-        if (slot >= event.getView().getTopInventory().getSize()) {
+        if (slot == CANCEL_SLOT) {
+            event.setCancelled(true);
+
+            if (event.getWhoClicked() instanceof Player player) {
+                playDeclinedSound(player);
+                player.closeInventory();
+            }
             return;
         }
 
@@ -201,22 +241,113 @@ public class KyzrySell extends JavaPlugin implements Listener {
             event.setCancelled(true);
 
             if (event.getWhoClicked() instanceof Player player) {
-                completeSale(player, event.getView().getTopInventory());
+                completeSale(player, top);
             }
             return;
         }
 
-        if (slot == CANCEL_SLOT || slot >= 45) {
+        if (slot >= 45 && slot < 54) {
             event.setCancelled(true);
+            return;
         }
+
+        // MAJ + clic depuis l'inventaire du joueur
+        if (event.isShiftClick()) {
+            event.setCancelled(true);
+
+            if (slot >= top.getSize()
+                    && event.getWhoClicked() instanceof Player player) {
+
+                ItemStack clicked = event.getCurrentItem();
+
+                if (clicked == null || clicked.getType().isAir()) return;
+
+                if (getPrice(clicked.getType()) == null) {
+                    playDeclinedSound(player);
+                    player.sendMessage(ChatColor.RED
+                            + "Cet objet ne peut pas être vendu !");
+                    return;
+                }
+
+                int remaining = addToSellInventory(top, clicked);
+
+                if (remaining == clicked.getAmount()) return;
+
+                if (remaining <= 0) {
+                    event.setCurrentItem(null);
+                } else {
+                    clicked.setAmount(remaining);
+                    event.setCurrentItem(clicked);
+                }
+
+                updatePreview(top);
+            }
+            return;
+        }
+
+        // Actualisation après les clics normaux
+        Bukkit.getScheduler().runTask(this, () -> {
+            if (top.getHolder() instanceof SellMenuHolder) {
+                updatePreview(top);
+            }
+        });
+    }
+
+    private int addToSellInventory(
+            Inventory inventory, ItemStack source) {
+
+        ItemStack remaining = source.clone();
+
+        // Fusionner avec les piles déjà présentes
+        for (int slot = 0; slot < 45; slot++) {
+            ItemStack existing = inventory.getItem(slot);
+
+            if (existing == null || !existing.isSimilar(remaining)) {
+                continue;
+            }
+
+            int space = existing.getMaxStackSize() - existing.getAmount();
+
+            if (space <= 0) continue;
+
+            int moved = Math.min(space, remaining.getAmount());
+
+            existing.setAmount(existing.getAmount() + moved);
+            remaining.setAmount(remaining.getAmount() - moved);
+
+            if (remaining.getAmount() <= 0) return 0;
+        }
+
+        // Utiliser les emplacements vides
+        for (int slot = 0; slot < 45; slot++) {
+            ItemStack existing = inventory.getItem(slot);
+
+            if (existing != null && !existing.getType().isAir()) {
+                continue;
+            }
+
+            int moved = Math.min(
+                    remaining.getAmount(),
+                    remaining.getMaxStackSize()
+            );
+
+            ItemStack placed = remaining.clone();
+            placed.setAmount(moved);
+
+            inventory.setItem(slot, placed);
+            remaining.setAmount(remaining.getAmount() - moved);
+
+            if (remaining.getAmount() <= 0) return 0;
+        }
+
+        return remaining.getAmount();
     }
 
     @EventHandler
     public void onInventoryDrag(InventoryDragEvent event) {
-        if (!(event.getView().getTopInventory().getHolder()
-                instanceof SellMenuHolder)) {
-            return;
-        }
+        Inventory top = event.getView().getTopInventory();
+
+        if (!(top.getHolder() instanceof SellMenuHolder)) return;
 
         for (int slot : event.getRawSlots()) {
             if (slot >= 45 && slot < 54) {
@@ -224,26 +355,22 @@ public class KyzrySell extends JavaPlugin implements Listener {
                 return;
             }
         }
+
+        Bukkit.getScheduler().runTask(this, () -> updatePreview(top));
     }
 
     @EventHandler
     public void onInventoryClose(InventoryCloseEvent event) {
-        if (!(event.getInventory().getHolder() instanceof SellMenuHolder)) {
-            return;
-        }
-
-        if (!(event.getPlayer() instanceof Player player)) {
-            return;
-        }
-
         Inventory inventory = event.getInventory();
+
+        if (!(inventory.getHolder() instanceof SellMenuHolder)) return;
+
+        if (!(event.getPlayer() instanceof Player player)) return;
 
         for (int slot = 0; slot < 45; slot++) {
             ItemStack item = inventory.getItem(slot);
 
-            if (item == null || item.getType().isAir()) {
-                continue;
-            }
+            if (item == null || item.getType().isAir()) continue;
 
             Map<Integer, ItemStack> leftovers =
                     player.getInventory().addItem(item.clone());
@@ -265,9 +392,7 @@ public class KyzrySell extends JavaPlugin implements Listener {
         for (int slot = 0; slot < 45; slot++) {
             ItemStack item = inventory.getItem(slot);
 
-            if (item == null || item.getType().isAir()) {
-                continue;
-            }
+            if (item == null || item.getType().isAir()) continue;
 
             hasItems = true;
 
@@ -276,7 +401,7 @@ public class KyzrySell extends JavaPlugin implements Listener {
             if (price == null) {
                 playDeclinedSound(player);
                 player.sendMessage(ChatColor.RED
-                        + "Cet objet ne peut pas être vendu !");
+                        + "Un objet n'est pas accepté !");
                 return;
             }
 
@@ -295,7 +420,7 @@ public class KyzrySell extends JavaPlugin implements Listener {
         if (!response.transactionSuccess()) {
             playDeclinedSound(player);
             player.sendMessage(ChatColor.RED
-                    + "Le paiement a échoué. Réessaie plus tard.");
+                    + "Le paiement a échoué !");
             return;
         }
 
@@ -307,8 +432,9 @@ public class KyzrySell extends JavaPlugin implements Listener {
 
         player.sendMessage(ChatColor.GREEN
                 + "Vente réussie ! Tu as reçu "
-                + ChatColor.GOLD + total
-                + ChatColor.GREEN + " kycoins.");
+                + ChatColor.GOLD
+                + String.format(java.util.Locale.US, "%.2f", total)
+                + " kycoins.");
 
         player.closeInventory();
     }
@@ -321,11 +447,11 @@ public class KyzrySell extends JavaPlugin implements Listener {
         String name = material.name();
 
         if (logsPrice > 0 &&
-                (name.endsWith("_LOG") ||
-                 name.endsWith("_WOOD") ||
-                 name.endsWith("_STEM") ||
-                 name.endsWith("_HYPHAE") ||
-                 name.equals("BAMBOO_BLOCK"))) {
+                (name.endsWith("_LOG")
+                || name.endsWith("_WOOD")
+                || name.endsWith("_STEM")
+                || name.endsWith("_HYPHAE")
+                || name.equals("BAMBOO_BLOCK"))) {
             return logsPrice;
         }
 
